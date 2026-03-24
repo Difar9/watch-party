@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Watch Party</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0e10;
+    --surface: #18181b;
+    --surface2: #1f1f23;
+    --border: #2a2a2e;
+    --accent: #6366f1;
+    --accent-hover: #818cf8;
+    --text: #efeff1;
+    --muted: #adadb8;
+    --green: #00c853;
+    --danger: #ef4444;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Layout ── */
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+
+  .top-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .top-bar .logo {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .top-bar .url-row {
+    display: flex;
+    gap: 6px;
+    flex: 1;
+  }
+
+  .top-bar input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 0.8rem;
+    font-family: inherit;
+    padding: 6px 10px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .top-bar input:focus { border-color: var(--accent); }
+  .top-bar input::placeholder { color: var(--muted); }
+
+  .btn {
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    white-space: nowrap;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-ghost {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { background: var(--border); }
+
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ── Video Area ── */
+  .video-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: #000;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .video-wrapper {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  video {
+    max-width: 100%;
+    max-height: 100%;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    outline: none;
+  }
+
+  .no-video {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    color: var(--muted);
+    text-align: center;
+    padding: 20px;
+  }
+
+  .no-video .icon { font-size: 3rem; }
+  .no-video p { font-size: 0.85rem; line-height: 1.5; }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid rgba(255,255,255,0.07);
+    flex-shrink: 0;
+  }
+
+  .ctrl-btn {
+    background: none;
+    border: none;
+    color: var(--text);
+    font-size: 1.1rem;
+    cursor: pointer;
+    padding: 5px 8px;
+    border-radius: 5px;
+    transition: background 0.15s;
+    line-height: 1;
+  }
+  .ctrl-btn:hover { background: rgba(255,255,255,0.1); }
+
+  .progress-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  input[type=range] {
+    width: 100%;
+    height: 4px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .time-label {
+    font-size: 0.68rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Reactions floating */
+  .reactions-overlay {
+    position: absolute;
+    bottom: 60px;
+    right: 14px;
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 4px;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .reaction-pop {
+    font-size: 1.8rem;
+    animation: floatUp 2.5s ease-out forwards;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  }
+
+  @keyframes floatUp {
+    0%   { opacity: 1; transform: translateY(0) scale(1); }
+    80%  { opacity: 0.8; transform: translateY(-60px) scale(1.2); }
+    100% { opacity: 0; transform: translateY(-100px) scale(0.8); }
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: 260px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .sidebar-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    flex: 1;
+    padding: 10px 0;
+    font-size: 0.75rem;
+    font-family: inherit;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: color 0.2s, border-color 0.2s;
+  }
+
+  .tab-btn.active {
+    color: var(--text);
+    border-bottom-color: var(--accent);
+  }
+
+  .tab-content { display: none; flex: 1; overflow-y: auto; flex-direction: column; }
+  .tab-content.active { display: flex; }
+
+  /* Users tab */
+  .users-list {
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .user-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px;
+    border-radius: 7px;
+    background: var(--surface2);
+  }
+
+  .avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+  .user-name {
+    font-size: 0.82rem;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .you-badge {
+    font-size: 0.6rem;
+    background: var(--accent);
+    color: #fff;
+    padding: 1px 5px;
+    border-radius: 3px;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  /* Chat tab */
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .chat-msg {
+    display: flex;
+    gap: 7px;
+    align-items: flex-start;
+  }
+
+  .chat-msg .avatar { width: 24px; height: 24px; font-size: 0.6rem; }
+
+  .chat-bubble {
+    background: var(--surface2);
+    border-radius: 0 8px 8px 8px;
+    padding: 6px 9px;
+    max-width: 185px;
+  }
+
+  .chat-bubble .chat-name {
+    font-size: 0.67rem;
+    font-weight: 700;
+    color: var(--accent-hover);
+    margin-bottom: 2px;
+  }
+
+  .chat-bubble .chat-text {
+    font-size: 0.8rem;
+    line-height: 1.4;
+    word-break: break-word;
+  }
+
+  .system-msg {
+    font-size: 0.7rem;
+    color: var(--muted);
+    text-align: center;
+    padding: 2px 0;
+  }
+
+  .chat-input-row {
+    display: flex;
+    gap: 5px;
+    padding: 8px 10px;
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .chat-input-row input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 0.8rem;
+    font-family: inherit;
+    padding: 6px 9px;
+    outline: none;
+  }
+  .chat-input-row input:focus { border-color: var(--accent); }
+
+  /* Reaction bar */
+  .reaction-bar {
+    display: flex;
+    justify-content: center;
+    gap: 5px;
+    padding: 7px 10px;
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .emoji-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 1.1rem;
+    padding: 4px 7px;
+    cursor: pointer;
+    transition: transform 0.15s, background 0.15s;
+    line-height: 1;
+  }
+  .emoji-btn:hover { background: var(--border); transform: scale(1.2); }
+
+  /* Status bar */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 14px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    font-size: 0.7rem;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--danger);
+    flex-shrink: 0;
+  }
+  .status-dot.connected { background: var(--green); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <div class="logo">🎬 Watch Party</div>
+    <div class="url-row">
+      <input type="text" id="videoUrl" placeholder="Paste URL video (mp4, webm, atau direct link)..." />
+      <button class="btn btn-primary" onclick="setVideo()">Load</button>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+
+    <!-- Video Area -->
+    <div class="video-area">
+      <div class="video-wrapper" id="videoWrapper">
+        <div class="no-video" id="noVideo">
+          <div class="icon">🎞️</div>
+          <p>Belum ada video.<br>Paste link video di atas dan klik <strong>Load</strong>.</p>
+        </div>
+        <video id="videoEl" style="display:none" preload="auto"></video>
+      </div>
+
+      <div class="reactions-overlay" id="reactionsOverlay"></div>
+
+      <div class="controls" id="controls" style="display:none">
+        <button class="ctrl-btn" id="playPauseBtn" onclick="togglePlay()">▶</button>
+        <div class="progress-wrap">
+          <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1"
+            oninput="onSeekInput(this.value)" onchange="onSeekChange(this.value)">
+          <span class="time-label" id="timeLabel">0:00 / 0:00</span>
+        </div>
+        <button class="ctrl-btn" onclick="toggleMute()">🔊</button>
+        <input type="range" id="volBar" min="0" max="1" step="0.05" value="1"
+          style="width:60px" oninput="setVolume(this.value)">
+      </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="sidebar-tabs">
+        <button class="tab-btn active" onclick="switchTab('users', this)">👥 Users</button>
+        <button class="tab-btn" onclick="switchTab('chat', this)">💬 Chat</button>
+      </div>
+
+      <div class="tab-content active" id="tab-users">
+        <div class="users-list" id="usersList"></div>
+      </div>
+
+      <div class="tab-content" id="tab-chat">
+        <div class="chat-messages" id="chatMessages"></div>
+        <div class="reaction-bar">
+          <button class="emoji-btn" onclick="sendReaction('😂')">😂</button>
+          <button class="emoji-btn" onclick="sendReaction('😮')">😮</button>
+          <button class="emoji-btn" onclick="sendReaction('❤️')">❤️</button>
+          <button class="emoji-btn" onclick="sendReaction('👏')">👏</button>
+          <button class="emoji-btn" onclick="sendReaction('🔥')">🔥</button>
+        </div>
+        <div class="chat-input-row">
+          <input type="text" id="chatInput" placeholder="Kirim pesan..." maxlength="200"
+            onkeydown="if(event.key==='Enter') sendChat()">
+          <button class="btn btn-primary" onclick="sendChat()">➤</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status Bar -->
+  <div class="status-bar">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusText">Menghubungkan...</span>
+  </div>
+</div>
+
+<!-- Discord Embedded App SDK (loaded from CDN) -->
+<script src="https://unpkg.com/@discord/embedded-app-sdk@1.2.0/output/index.iife.js"></script>
+
+<script>
+// ────────────────────────────────────────────────
+// Discord SDK Setup
+// ────────────────────────────────────────────────
+let discordSdk = null;
+let currentUser = { userId: 'guest-' + Math.random().toString(36).slice(2,8), username: 'Guest', avatar: '' };
+let roomId = 'default';
+
+async function initDiscord() {
+  try {
+    if (window.DiscordSDK) {
+      const CLIENT_ID = window.DISCORD_CLIENT_ID || '1485853056309526661';
+      discordSdk = new window.DiscordSDK(CLIENT_ID);
+      await discordSdk.ready();
+
+      const { code } = await discordSdk.commands.authorize({
+        client_id: CLIENT_ID,
+        response_type: "code",
+        state: "",
+        prompt: "none",
+        scope: ["identify", "guilds"],
+      });
+
+      // Exchange code for token via your backend
+      const tokenRes = await fetch('/api/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      const { access_token } = await tokenRes.json();
+
+      await discordSdk.commands.authenticate({ access_token });
+
+      const userRes = await fetch('https://discord.com/api/users/@me', {
+        headers: { Authorization: `Bearer ${access_token}` },
+      });
+      const user = await userRes.json();
+
+      currentUser = {
+        userId: user.id,
+        username: user.username,
+        avatar: user.avatar
+          ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`
+          : '',
+      };
+
+      roomId = discordSdk.instanceId || 'default';
+    }
+  } catch (e) {
+    console.warn('Discord SDK tidak tersedia, mode standalone aktif:', e.message);
+  }
+  connectWS();
+}
+
+// ────────────────────────────────────────────────
+// WebSocket
+// ────────────────────────────────────────────────
+let ws = null;
+let reconnectTimer = null;
+
+function connectWS() {
+  const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${protocol}://${location.host}`);
+
+  ws.onopen = () => {
+    setStatus(true, `Terhubung sebagai ${currentUser.username}`);
+    ws.send(JSON.stringify({ type: 'JOIN', roomId, ...currentUser }));
+  };
+
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    handleServerMsg(msg);
+  };
+
+  ws.onclose = () => {
+    setStatus(false, 'Terputus. Mencoba ulang...');
+    reconnectTimer = setTimeout(connectWS, 3000);
+  };
+
+  ws.onerror = () => ws.close();
+}
+
+function send(obj) {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
+}
+
+// ────────────────────────────────────────────────
+// Server message handler
+// ────────────────────────────────────────────────
+let isSyncing = false;
+
+function handleServerMsg(msg) {
+  switch (msg.type) {
+    case 'INIT':
+      renderUsers(msg.users);
+      if (msg.videoState.url) loadVideoUrl(msg.videoState.url, false);
+      break;
+
+    case 'USER_JOINED':
+      renderUsers(msg.users);
+      addSystemMsg(`${msg.user.username} bergabung 👋`);
+      break;
+
+    case 'USER_LEFT':
+      renderUsers(msg.users);
+      addSystemMsg(`${msg.username} keluar`);
+      break;
+
+    case 'VIDEO_CHANGED':
+      loadVideoUrl(msg.url, false);
+      addSystemMsg(`${msg.setBy} memutar video baru`);
+      break;
+
+    case 'PLAY':
+      isSyncing = true;
+      videoEl.currentTime = msg.currentTime;
+      videoEl.play().catch(() => {});
+      setTimeout(() => isSyncing = false, 300);
+      break;
+
+    case 'PAUSE':
+      isSyncing = true;
+      videoEl.currentTime = msg.currentTime;
+      videoEl.pause();
+      setTimeout(() => isSyncing = false, 300);
+      break;
+
+    case 'SEEK':
+      isSyncing = true;
+      videoEl.currentTime = msg.currentTime;
+      setTimeout(() => isSyncing = false, 300);
+      break;
+
+    case 'REACTION':
+      showReaction(msg.emoji);
+      break;
+
+    case 'CHAT':
+      addChatMsg(msg);
+      break;
+  }
+}
+
+// ────────────────────────────────────────────────
+// Video controls
+// ────────────────────────────────────────────────
+const videoEl = document.getElementById('videoEl');
+const playPauseBtn = document.getElementById('playPauseBtn');
+const seekBar = document.getElementById('seekBar');
+const timeLabel = document.getElementById('timeLabel');
+
+function setVideo() {
+  const url = document.getElementById('videoUrl').value.trim();
+  if (!url) return;
+  loadVideoUrl(url, true);
+  send({ type: 'SET_VIDEO', url });
+}
+
+function loadVideoUrl(url, broadcast) {
+  document.getElementById('noVideo').style.display = 'none';
+  videoEl.style.display = 'block';
+  document.getElementById('controls').style.display = 'flex';
+  videoEl.src = url;
+  videoEl.load();
+}
+
+function togglePlay() {
+  if (!videoEl.src) return;
+  if (videoEl.paused) {
+    videoEl.play();
+    send({ type: 'PLAY', currentTime: videoEl.currentTime });
+  } else {
+    videoEl.pause();
+    send({ type: 'PAUSE', currentTime: videoEl.currentTime });
+  }
+}
+
+let isSeeking = false;
+function onSeekInput(v) { isSeeking = true; }
+function onSeekChange(v) {
+  const t = (v / 100) * (videoEl.duration || 0);
+  videoEl.currentTime = t;
+  send({ type: 'SEEK', currentTime: t });
+  isSeeking = false;
+}
+
+function toggleMute() {
+  videoEl.muted = !videoEl.muted;
+  document.querySelector('[onclick="toggleMute()"]').textContent = videoEl.muted ? '🔇' : '🔊';
+}
+
+function setVolume(v) { videoEl.volume = v; }
+
+videoEl.addEventListener('play', () => {
+  playPauseBtn.textContent = '⏸';
+});
+videoEl.addEventListener('pause', () => {
+  playPauseBtn.textContent = '▶';
+});
+videoEl.addEventListener('timeupdate', () => {
+  if (isSeeking) return;
+  const pct = videoEl.duration ? (videoEl.currentTime / videoEl.duration) * 100 : 0;
+  seekBar.value = pct;
+  timeLabel.textContent = `${fmt(videoEl.currentTime)} / ${fmt(videoEl.duration || 0)}`;
+});
+
+function fmt(s) {
+  s = Math.floor(s || 0);
+  const m = Math.floor(s / 60);
+  const sec = String(s % 60).padStart(2, '0');
+  return `${m}:${sec}`;
+}
+
+// ────────────────────────────────────────────────
+// Reactions
+// ────────────────────────────────────────────────
+function sendReaction(emoji) { send({ type: 'REACTION', emoji }); }
+
+function showReaction(emoji) {
+  const overlay = document.getElementById('reactionsOverlay');
+  const el = document.createElement('div');
+  el.className = 'reaction-pop';
+  el.textContent = emoji;
+  overlay.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
+// ────────────────────────────────────────────────
+// Chat
+// ────────────────────────────────────────────────
+function sendChat() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  send({ type: 'CHAT', text });
+  input.value = '';
+}
+
+function addChatMsg(msg) {
+  const box = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'chat-msg';
+  const initials = (msg.username || '?').slice(0, 2).toUpperCase();
+  div.innerHTML = `
+    <div class="avatar">${msg.avatar ? `<img src="${msg.avatar}">` : initials}</div>
+    <div class="chat-bubble">
+      <div class="chat-name">${escHtml(msg.username)}</div>
+      <div class="chat-text">${escHtml(msg.text)}</div>
+    </div>`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function addSystemMsg(text) {
+  const box = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'system-msg';
+  div.textContent = text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+// ────────────────────────────────────────────────
+// Users
+// ────────────────────────────────────────────────
+function renderUsers(users) {
+  const list = document.getElementById('usersList');
+  list.innerHTML = users.map(u => {
+    const isMe = u.userId === currentUser.userId;
+    const initials = (u.username || '?').slice(0, 2).toUpperCase();
+    return `<div class="user-item">
+      <div class="avatar">${u.avatar ? `<img src="${u.avatar}">` : initials}</div>
+      <div class="user-name">${escHtml(u.username)}</div>
+      ${isMe ? '<span class="you-badge">Kamu</span>' : ''}
+    </div>`;
+  }).join('');
+}
+
+// ────────────────────────────────────────────────
+// UI helpers
+// ────────────────────────────────────────────────
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById(`tab-${name}`).classList.add('active');
+}
+
+function setStatus(ok, text) {
+  document.getElementById('statusDot').className = 'status-dot' + (ok ? ' connected' : '');
+  document.getElementById('statusText').textContent = text;
+}
+
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+
+// Start
+initDiscord();
+</script>
+</body>
+</html>
